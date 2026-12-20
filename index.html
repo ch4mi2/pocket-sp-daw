@@ -37,6 +37,12 @@ button:disabled{opacity:.45}
 .vbox small{font-size:7.5px;color:var(--dim);letter-spacing:.1em;font-weight:700}
 .vbox b{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 #bpmBox{min-width:52px}#pitBox{min-width:38px}
+#top>*{flex-shrink:0}#top>#mtr{flex-shrink:1}
+/* very narrow phones (≤350px): tighten the transport so nothing is pushed off-screen */
+@media (max-width:350px){#top{gap:2px;padding:0 3px}.tb{min-width:30px}.tb.sm{min-width:28px;font-size:8px;letter-spacing:0}.tb.xs{min-width:20px;width:20px}
+  #bpmBox{min-width:44px}#pitBox{min-width:32px}.vbox{padding:0 2px}.vbox b{font-size:13px}#mtr{min-width:8px}}
+/* tablets / desktop: keep the phone layout as a centred column instead of stretching edge to edge */
+@media (min-width:600px){html,body{background:var(--panel2)}#app{max-width:520px;margin:0 auto;background:var(--bg);border-left:1px solid var(--line);border-right:1px solid var(--line)}}
 #mtr{flex:1;min-width:16px;display:flex;flex-direction:column;gap:3px;padding:0 2px}
 .mbar{height:7px;position:relative;border:1px solid var(--line);background:linear-gradient(90deg,var(--cy) 0 68%,var(--yel) 68% 88%,var(--or) 88%)}
 .mbar i{position:absolute;right:0;top:0;bottom:0;width:100%;background:var(--well2)}
@@ -136,7 +142,10 @@ canvas.wave{height:clamp(70px,14dvh,120px);flex:none;border:1px solid var(--line
 .dn{flex:1;min-width:0;color:var(--dim);font-size:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-transform:uppercase;letter-spacing:.04em}
 .dt{font-size:10px;font-variant-numeric:tabular-nums}
 .dbody{display:flex;gap:6px}
-canvas.plat{width:min(41vw,180px,calc((100dvh - 340px) / 2));min-width:110px;aspect-ratio:1/1;height:auto;flex:none}
+#v3{container-type:inline-size}
+#v3 .deck{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center}   /* decks share any spare height */
+/* platter grows to use the free height: limited by half the view width, 240px, and what two decks + mixer leave */
+canvas.plat{width:min(41vw,180px,calc((100dvh - 340px) / 2));width:min(52cqw,240px,calc((100dvh - 330px) / 2));min-width:110px;aspect-ratio:1/1;height:auto;flex:none}
 .dcol{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 .vbox.dbpm{height:auto;padding:2px 4px}
 .dbpm b{font-size:16px;color:var(--txt)}
@@ -286,7 +295,7 @@ const defClip=()=>({len:16,grid:new Array(MAXST*NP).fill(0)});
 const defTrack=i=>({name:'Track '+(i+1),vol:.8,pan:0,eq:[0,0,0],mute:false,solo:false,grit:false,warmth:0,stretch:false,choke:true,
   srcBpm:120,slices:[0],pads:Array.from({length:NP},defPad),clips:Array.from({length:NC},defClip),selClip:0,selPad:0,sample:''});
 const defState=()=>({v:1,bpm:120,pitch:0,quant:'bar',selTrack:0,view:0,padMode:16,showSeq:true,seqPage:0,renderBars:4,mixPane:'tracks',projName:'Untitled',
-  master:{vol:.8,eq:[0,0,0],comp:{on:true,thr:-14,ratio:3,att:.01,rel:.2,makeup:2},limit:true},
+  master:{vol:.8,eq:[0,0,0],comp:{on:true,thr:-10,ratio:2.5,att:.01,rel:.2,makeup:1.5},limit:true},
   tt:{xf:.5,xfMode:'ab',filter:0,low:0,high:0,killL:false,killH:false,
     decks:[0,1].map(()=>({src:'',name:'',bpm:120,pitch:0,range:8,sync:false,loop:true,cue:0,vol:.9}))},
   tracks:Array.from({length:NT},(_,i)=>defTrack(i))});
@@ -816,9 +825,9 @@ function buildMix(){
     h('div',{class:'mctl'},
       h('div',{class:'sec'},h('span',{},'MASTER EQ')),h('div',{class:'krow'},meq('Low',0),meq('Mid',1),meq('High',2)),
       h('div',{class:'sec'},h('span',{},'COMPRESSOR / LIMITER'),h('span',{},'GR')),h('div',{class:'gr'},E.gr),
-      h('div',{class:'krow'},ck('Thresh','thr',-40,0,v=>v.toFixed(0)+'dB',-14,1),ck('Ratio','ratio',1,20,v=>v.toFixed(1)+':1',3,.5),
+      h('div',{class:'krow'},ck('Thresh','thr',-40,0,v=>v.toFixed(0)+'dB',-10,1),ck('Ratio','ratio',1,20,v=>v.toFixed(1)+':1',2.5,.5),
         ck('Attack','att',.001,.2,v=>(v*1000).toFixed(0)+'ms',.01,.001),ck('Release','rel',.02,1,v=>(v*1000).toFixed(0)+'ms',.2,.01),
-        ck('Makeup','makeup',0,18,v=>'+'+v.toFixed(1),2,.5)),
+        ck('Makeup','makeup',0,18,v=>'+'+v.toFixed(1),1.5,.5)),
       h('div',{class:'row',style:'margin:0'},bComp,bLim),
       h('div',{class:'sec'},h('span',{},'RENDER CLIPS (OFFLINE)')),h('div',{class:'row',style:'margin:0'},bBars,E.exp),
       h('div',{class:'sec'},h('span',{},'LIVE TAKE (DAW + TURNTABLE)')),h('div',{class:'row',style:'margin:0'},rb,tb),
