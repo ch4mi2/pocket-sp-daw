@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#F8F8F6">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<script>try{var _t=localStorage.getItem("psp-theme");if(_t!=="dark"&&_t!=="light")_t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=_t;if(_t==="dark")document.querySelector('meta[name="theme-color"]').content="#2A2A2A";}catch(e){}</script>
 <meta name="mobile-web-app-capable" content="yes">
 <title>Pocket SP DAW</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +15,10 @@
 /* ===== Light theme tokens (Ableton-style flat light matte) ===== */
 :root{--bg:#EDEDEB;--panel:#F8F8F6;--panel2:#E4E4E1;--well:#FFFFFF;--well2:#E2E2DE;--cell:#E6E6E3;--press:#DADAD6;
   --line:#CFCFCA;--line2:#B5B5AF;--txt:#1E1E1E;--dim:#6C6C67;
-  --or:#FF764D;--cy:#4ECDC4;--or-t:#D2501F;--cy-t:#14928A;--yel:#F2C94C;--kt:#D6D6D1;--cap:#2B2B2B}
+  --or:#FF764D;--cy:#4ECDC4;--or-t:#D2501F;--cy-t:#14928A;--yel:#F2C94C;--kt:#D6D6D1;--cap:#2B2B2B;--capline:#fff}
+/* ===== Dark theme tokens (flat matte) ===== */
+html[data-theme="dark"]{--bg:#1E1E1E;--panel:#2A2A2A;--panel2:#333;--well:#171717;--well2:#141414;--cell:#242424;--press:#3a3a3a;
+  --line:#3C3C3C;--line2:#4A4A4A;--txt:#E6E6E6;--dim:#8C8C8C;--or-t:#FF8A66;--cy-t:#4ECDC4;--kt:#444;--cap:#D8D8D8;--capline:#222}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;background:var(--bg);color:var(--txt);font:12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{position:fixed;inset:0}
@@ -105,7 +109,7 @@ canvas.wave{height:clamp(70px,14dvh,120px);flex:none;border:1px solid var(--line
 .ftrack{position:absolute;left:50%;margin-left:-1px;width:2px;top:7px;bottom:7px;background:var(--line2)}
 .ffill{position:absolute;left:50%;margin-left:-1px;width:2px;bottom:0;background:var(--or)}
 .fcap{position:absolute;left:50%;margin-left:-13px;width:26px;height:14px;background:var(--cap);border-radius:2px}
-.fcap::after{content:"";position:absolute;left:3px;right:3px;top:6px;height:2px;background:#fff}
+.fcap::after{content:"";position:absolute;left:3px;right:3px;top:6px;height:2px;background:var(--capline)}
 .vmeter{width:6px;height:100%;position:relative;border:1px solid var(--line);background:linear-gradient(0deg,var(--cy) 0 65%,var(--yel) 65% 86%,var(--or) 86%)}
 .vmeter i{position:absolute;left:0;right:0;top:0;height:100%;background:var(--well2)}
 .fdb{font-size:9px;color:var(--dim);font-variant-numeric:tabular-nums;flex:none}
@@ -165,7 +169,7 @@ select.dsel{font:inherit;font-size:10px;font-weight:700;text-transform:uppercase
 .xftrack{position:absolute;left:16px;right:16px;top:21px;height:2px;background:var(--line2)}
 .xfmid{position:absolute;left:50%;top:12px;width:1px;height:20px;background:var(--dim)}
 .xfcap{position:absolute;top:4px;width:32px;height:36px;background:var(--cap);border-radius:2px}
-.xfcap::after{content:"";position:absolute;top:4px;bottom:4px;left:14px;width:2px;background:#fff}
+.xfcap::after{content:"";position:absolute;top:4px;bottom:4px;left:14px;width:2px;background:var(--capline)}
 .xflab{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);font-weight:800;letter-spacing:.08em;margin-top:5px}
 /* bottom T1–T8 bar: 44px, hidden on DECK */
 #tbar{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;height:calc(44px + env(safe-area-inset-bottom));padding:2px 3px calc(2px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);flex:none}
@@ -189,6 +193,8 @@ select.dsel{font:inherit;font-size:10px;font-weight:700;text-transform:uppercase
 .pmh{display:flex;align-items:center;justify-content:space-between;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);font-weight:800;letter-spacing:.14em;font-size:11px}
 .pmh .pcur{flex:1;min-width:0;margin-left:8px;color:var(--dim);font-weight:700;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pmh button{width:40px;height:40px;font-size:15px}
+.pmh #pTheme{margin-left:auto;margin-right:4px}
+.pm .row button{flex:1}
 .pmb{padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0}
 .pm .row{margin:0}
 .pm button{height:40px}
@@ -247,10 +253,11 @@ select.dsel{font:inherit;font-size:10px;font-weight:700;text-transform:uppercase
 <input type="file" id="pfile" accept=".json,application/json" hidden>
 <div id="proj" role="dialog" aria-modal="true" aria-label="Projects">
   <div class="pm">
-    <div class="pmh"><span>PROJECTS</span><span class="pcur" id="pcur"></span><button id="pClose" aria-label="Close">✕</button></div>
+    <div class="pmh"><span>PROJECTS</span><span class="pcur" id="pcur"></span><button id="pTheme" aria-label="Toggle theme">☾</button><button id="pClose" aria-label="Close">✕</button></div>
     <div class="pmb">
       <div class="row"><input id="pname" class="pin" maxlength="40" placeholder="Project name" autocomplete="off" spellcheck="false"><button id="pSave" class="on">Save project</button></div>
       <div class="row"><button id="pExp">Export file</button><button id="pImp">Import file</button></div>
+      <div class="row"><button id="pShW">Share beat WAV</button><button id="pShP">Share project</button></div>
       <button id="pNew">+ New blank project</button>
       <div class="sec"><span>SAVED PROJECTS</span><span id="pcount"></span></div>
       <div id="plist" class="plist"></div>
@@ -554,6 +561,7 @@ function initTransport(){
   $('pSave').addEventListener('click',()=>projSave($('pname').value));
   $('pname').addEventListener('keydown',e=>{if(e.key==='Enter')projSave($('pname').value);});
   $('pExp').addEventListener('click',projExport);$('pImp').addEventListener('click',()=>$('pfile').click());$('pNew').addEventListener('click',projNew);
+  $('pTheme').addEventListener('click',themeToggle);$('pShW').addEventListener('click',shareBeat);$('pShP').addEventListener('click',shareProject);
   $('pfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)projImportFile(f);});
 }
 function setView(v){S.view=v;$('app').classList.toggle('deckview',v===3);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',+b.dataset.v===v));
@@ -703,45 +711,64 @@ function updPads(){if(!E.pad)return;const T=S.tracks[S.selTrack],has=!!RT.buf[S.
     el.lastChild.textContent=[P.pitch?sgn(P.pitch):'',P.gate?'GATE':'',P.decay<.999?'DEC':''].filter(Boolean).join(' ');});}
 function updPadParams(){if(!E.padLbl)return;const T=S.tracks[S.selTrack],P=T.pads[T.selPad];
   E.padLbl.textContent='PAD '+String(T.selPad+1).padStart(2,'0');E.kPit.set(P.pitch);E.kDec.set(P.decay);E.kGain.set(P.gain);E.bGate.classList.toggle('on',P.gate);}
-function getPeaks(t,b,W){const c=RT.pk[t];if(c&&c.b===b&&c.W===W)return c.d;
-  const d=new Float32Array(W*2),n=b.length,ch0=b.getChannelData(0),ch1=b.numberOfChannels>1?b.getChannelData(1):ch0,per=n/W;
-  for(let i=0;i<W;i++){let lo=1,hi=-1;const a=Math.floor(i*per),e=Math.min(n,Math.floor((i+1)*per)),st=Math.max(1,Math.floor((e-a)/400));
+/* ---- Waveform view window (pinch-zoom/pan). RT.wz={z,o,t,b}: z zoom 1..32, o left edge fraction ---- */
+function wzGet(t,b){let w=RT.wz;if(!w||w.t!==t||w.b!==b)w=RT.wz={z:1,o:0,t,b};return w;}
+function wzSet(w,z,o){w.z=clamp(z,1,32);w.o=clamp(o,0,1-1/w.z);RT.dWave=true;}
+function getPeaks(t,b,W,o,z){o=o||0;z=z||1;const c=RT.pk[t];if(c&&c.b===b&&c.W===W&&c.o===o&&c.z===z)return c.d;
+  const d=new Float32Array(W*2),n=b.length,ch0=b.getChannelData(0),ch1=b.numberOfChannels>1?b.getChannelData(1):ch0,per=n/z/W,base=o*n;
+  for(let i=0;i<W;i++){let lo=1,hi=-1;const a=Math.floor(base+i*per),e=Math.min(n,Math.floor(base+(i+1)*per)),st=Math.max(1,Math.floor((e-a)/400));
     for(let j=a;j<e;j+=st){const s=(ch0[j]+ch1[j])*.5;if(s<lo)lo=s;if(s>hi)hi=s;}if(lo>hi){lo=hi=0;}d[i*2]=lo;d[i*2+1]=hi;}
-  RT.pk[t]={b,W,d};return d;}
+  RT.pk[t]={b,W,o,z,d};return d;}
 function drawWave(){const c=E.wave;if(!c||S.view!==1||!c.clientWidth)return false;fitCanvas(c);
   const d=window.devicePixelRatio||1,x=c.getContext('2d'),W=c.width,H=c.height;x.setTransform(1,0,0,1,0,0);
   x.fillStyle=TH.canvas;x.fillRect(0,0,W,H);
   const t=S.selTrack,T=S.tracks[t],b=playBuf(t);
   if(!b){x.fillStyle=TH.labDim;x.font=`600 ${11*d}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('NO SAMPLE · LOAD .WAV / .MP3 · OR DEMO',W/2,H/2);return false;}
+  const w=wzGet(t,b),Z=w.z,O=w.o,X=f=>(f-O)*Z*W;
   const sl=T.slices,top=15*d;
-  for(let i=0;i<sl.length;i++){const a=sl[i]*W,e=(i+1<sl.length?sl[i+1]:1)*W;x.fillStyle=i===T.selPad?'rgba(78,205,196,.22)':(i%2?TH.sliceB:TH.sliceA);x.fillRect(a,top,e-a,H-top);}
-  const pk=getPeaks(t,b,W),mid=top+(H-top)/2,amp=(H-top)/2-2*d;
+  for(let i=0;i<sl.length;i++){const a=X(sl[i]),e=X(i+1<sl.length?sl[i+1]:1);if(e<0||a>W)continue;x.fillStyle=i===T.selPad?'rgba(78,205,196,.22)':(i%2?TH.sliceB:TH.sliceA);x.fillRect(a,top,e-a,H-top);}
+  const pk=getPeaks(t,b,W,O,Z),mid=top+(H-top)/2,amp=(H-top)/2-2*d;
   x.fillStyle=TH.mid;x.fillRect(0,mid,W,1);
   x.fillStyle=T.grit?TH.grit:TH.wave;
   for(let i=0;i<W;i++){const lo=pk[i*2],hi=pk[i*2+1];x.fillRect(i,mid-hi*amp,1,Math.max(1,(hi-lo)*amp));}
   x.font=`700 ${9*d}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';
-  for(let i=0;i<sl.length;i++){const X=Math.round(sl[i]*W),sel=i===T.selPad;x.fillStyle=sel?TH.cyT:TH.or;x.fillRect(X,top,Math.max(1,d),H-top);
-    x.fillRect(X,0,16*d,top-2*d);x.fillStyle=sel?'#fff':'#111';x.fillText(String(i+1),X+8*d,top/2-d);}
+  for(let i=0;i<sl.length;i++){const Xp=Math.round(X(sl[i])),sel=i===T.selPad;if(Xp<-16*d||Xp>W)continue;x.fillStyle=sel?TH.cyT:TH.or;x.fillRect(Xp,top,Math.max(1,d),H-top);
+    x.fillRect(Xp,0,16*d,top-2*d);x.fillStyle=sel?'#fff':'#111';x.fillText(String(i+1),Xp+8*d,top/2-d);}
   const v=RT.lv[t],now=RT.ac.currentTime;let act=false;
-  if(v&&now>=v.when&&now<Math.min(v.when+v.outDur,v.end)){const f=v.f0+(now-v.when)/v.outDur*(v.f1-v.f0);x.fillStyle=TH.cyT;x.fillRect(f*W,top,2*d,H-top);act=true;}
+  if(v&&now>=v.when&&now<Math.min(v.when+v.outDur,v.end)){const f=v.f0+(now-v.when)/v.outDur*(v.f1-v.f0);x.fillStyle=TH.cyT;x.fillRect(X(f),top,2*d,H-top);act=true;}
+  if(Z>1){x.font=`700 ${9*d}px system-ui,sans-serif`;x.textAlign='right';x.textBaseline='bottom';x.fillStyle=TH.labDim;x.fillText((Z<10?Z.toFixed(1):Math.round(Z))+'× · 1:1',W-4*d,H-3*d);}
   return act;}
 function waveEvents(c){let drag=-1,lp=0,sx=0,moved=false,lastTap=0,lastIdx=-2,pid=null,lpFired=false;
-  const fx=e=>{const r=c.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1);};
-  const near=f=>{const W=c.getBoundingClientRect().width,sl=S.tracks[S.selTrack].slices;let bi=-1,bd=1e9;
-    for(let i=1;i<sl.length;i++){const dd=Math.abs(sl[i]-f)*W;if(dd<bd){bd=dd;bi=i;}}return bd<22?bi:-1;};
+  const pts=new Map();let pinch=null;
+  const rect=()=>c.getBoundingClientRect();
+  const win=()=>{const b=playBuf(S.selTrack);return b?wzGet(S.selTrack,b):{z:1,o:0};};
+  const fx=e=>{const r=rect(),w=win();return clamp(w.o+clamp((e.clientX-r.left)/r.width,0,1)/w.z,0,1);};
+  const near=f=>{const W=rect().width,w=win(),sl=S.tracks[S.selTrack].slices;let bi=-1,bd=1e9;
+    for(let i=1;i<sl.length;i++){const dd=Math.abs(sl[i]-f)*W*w.z;if(dd<bd){bd=dd;bi=i;}}return bd<22?bi:-1;};
+  const two=()=>{const a=[...pts.values()],r=rect();return{d:Math.max(20,Math.abs(a[0].x-a[1].x)),cx:((a[0].x+a[1].x)/2-r.left)/r.width};};
   c.addEventListener('pointerdown',e=>{ensureAC();const t=S.selTrack,T=S.tracks[t];if(!RT.buf[t])return;
-    c.setPointerCapture(e.pointerId);pid=e.pointerId;const f=fx(e);sx=e.clientX;moved=false;lpFired=false;drag=near(f);
+    c.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){clearTimeout(lp);drag=-1;pid=null;const w=win(),m=two();pinch={d0:m.d,z0:w.z,f0:w.o+m.cx/w.z,t0:performance.now(),cx0:m.cx,moved:false};return;}
+    if(pts.size>2)return;
+    pid=e.pointerId;const f=fx(e);sx=e.clientX;moved=false;lpFired=false;drag=near(f);
     const now=performance.now();
     if(drag>0&&now-lastTap<320&&lastIdx===drag){T.slices.splice(drag,1);if(T.selPad>=T.slices.length)T.selPad=0;drag=-1;lastTap=0;pid=null;
       RT.dWave=RT.dSeq=true;updPads();updPadParams();changed();toast('Marker removed');return;}
     lastTap=now;lastIdx=drag;clearTimeout(lp);
-    if(drag<0)lp=setTimeout(()=>{if(moved)return;lpFired=true;if(T.slices.length>=NP){toast('Max 16 slices');return;}
+    if(drag<0)lp=setTimeout(()=>{if(moved||pinch)return;lpFired=true;if(T.slices.length>=NP){toast('Max 16 slices');return;}
       T.slices.push(f);T.slices.sort((a,b)=>a-b);RT.dWave=RT.dSeq=true;updPads();changed();navigator.vibrate&&navigator.vibrate(15);},450);});
-  c.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;if(Math.abs(e.clientX-sx)>8)moved=true;
+  c.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch&&pts.size>=2){const m=two(),w=win();if(Math.abs(m.d-pinch.d0)>6||Math.abs(m.cx-pinch.cx0)>.02)pinch.moved=true;
+      const z=clamp(pinch.z0*m.d/pinch.d0,1,32);wzSet(w,z,pinch.f0-m.cx/z);return;}
+    if(e.pointerId!==pid)return;if(Math.abs(e.clientX-sx)>8)moved=true;
     if(drag>0&&moved){const sl=S.tracks[S.selTrack].slices;sl[drag]=clamp(fx(e),sl[drag-1]+.002,(drag+1<sl.length?sl[drag+1]:1)-.002);RT.dWave=true;}});
-  const end=e=>{clearTimeout(lp);if(e.pointerId!==pid)return;pid=null;const T=S.tracks[S.selTrack];
+  const end=e=>{clearTimeout(lp);const had=pts.delete(e.pointerId);
+    if(pinch){if(pts.size<2){if(!pinch.moved&&performance.now()-pinch.t0<350&&e.type==='pointerup'){const w=win();wzSet(w,1,0);}pinch=null;}return;}
+    if(!had||e.pointerId!==pid)return;pid=null;const T=S.tracks[S.selTrack];
     if(drag>0){if(moved)changed();}
-    else if(!moved&&!lpFired&&e.type==='pointerup'){const f=fx(e);let idx=0;for(let i=0;i<T.slices.length;i++)if(T.slices[i]<=f)idx=i;
+    else if(!moved&&!lpFired&&e.type==='pointerup'){const w=win(),r=rect();
+      if(w.z>1&&e.clientX>r.right-56&&e.clientY-r.top<16){wzSet(w,1,0);drag=-1;return;}
+      const f=fx(e);let idx=0;for(let i=0;i<T.slices.length;i++)if(T.slices[i]<=f)idx=i;
       T.selPad=idx;trigger(RT.g,S.selTrack,idx,RT.ac.currentTime,{});updPads();updPadParams();RT.dWave=RT.dSeq=true;}
     drag=-1;};
   c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);}
@@ -1169,14 +1196,16 @@ async function projNew(){
   if(!confirm('Start a new blank project?\nUnsaved changes to the current beat will be lost.'))return;
   await applyProject(defState(),{});projClose();toast('New blank project');}
 // Standalone backup: state + every audio buffer as Base64 (original file bytes, or WAV for generated/rendered audio).
+async function buildProjectBlob(){const audio={};
+  for(const [k,r] of await DB.all('audio')){
+    if(r.type==='file')audio[k]={name:r.name,mime:mimeOf(r.name),data:b64(r.bytes)};
+    else audio[k]={name:(r.name||'audio')+'.wav',mime:'audio/wav',data:b64(pcmToWav(r.ch,r.sr))};}
+  const name=S.projName||'Untitled',obj={format:'pocket-sp-daw-project',version:1,name,exportedAt:new Date().toISOString(),state:S,audio};
+  const safe=name.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'project';
+  return{blob:new Blob([JSON.stringify(obj)],{type:'application/json'}),name,file:`${safe}.pocketsp.json`};}
 async function projExport(){
-  try{toast('Packing project…');const audio={};
-    for(const [k,r] of await DB.all('audio')){
-      if(r.type==='file')audio[k]={name:r.name,mime:mimeOf(r.name),data:b64(r.bytes)};
-      else audio[k]={name:(r.name||'audio')+'.wav',mime:'audio/wav',data:b64(pcmToWav(r.ch,r.sr))};}
-    const name=S.projName||'Untitled',obj={format:'pocket-sp-daw-project',version:1,name,exportedAt:new Date().toISOString(),state:S,audio};
-    const safe=name.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'project';
-    downloadBlob(new Blob([JSON.stringify(obj)],{type:'application/json'}),`${safe}.pocketsp.json`);toast(`Exported "${name}"`);
+  try{toast('Packing project…');const p=await buildProjectBlob();
+    downloadBlob(p.blob,p.file);toast(`Exported "${p.name}"`);
   }catch(e){console.error(e);toast('Export failed: '+e.message);}}
 async function projImportFile(f){
   try{const obj=JSON.parse(await readFile(f,'text'));
@@ -1208,11 +1237,43 @@ function loop(){
   else if(S.view===3){drawDeck(0);drawDeck(1);}
 }
 
+/* ---------------- Share + Theme (additive) ---------------- */
+async function shareFile(blob,name,title){
+  try{const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){
+      try{await navigator.share({files:[f],title:title||name});return true;}
+      catch(e){if(e&&e.name==='AbortError')return false;console.warn('share failed',e);}}
+  }catch(e){console.warn('share unsupported',e);}
+  await downloadBlob(blob,name);return false;}
+async function shareBeat(){
+  if(RT.rendering)return;ensureAC();RT.rendering=true;toast('Rendering…');
+  try{const buf=await renderSession(S.renderBars,2);
+    if(buf)await shareFile(wavBlob(buf),`pocket-sp_${S.bpm}bpm_${S.renderBars}bars.wav`,'Pocket SP beat');}
+  catch(e){console.error(e);toast('Share failed: '+(e&&e.message||e));}
+  finally{RT.rendering=false;}}
+async function shareProject(){
+  try{toast('Packing project…');const p=await buildProjectBlob();await shareFile(p.blob,p.file,p.name);}
+  catch(e){console.error(e);toast('Share failed: '+(e&&e.message||e));}}
+const TH_LIGHT=Object.assign({},TH);
+const TH_DARK={canvas:'#141414',panel:'#2A2A2A',cellA:'#262626',cellB:'#202020',ruler:'#2a2a2a',rulerBeat:'#3a3a3a',rulerTxt:'#aaa',lab:'#bbb',labDim:'#555',
+  ink:'#FFFFFF',sliceA:'#1c1c1c',sliceB:'#171717',mid:'#2e2e2e',wave:'#E6E6E6',grit:'#FF764D',ringTrack:'#3a3a3a',arm:'#9a9a9a',cyT:'#4ECDC4'};
+function applyTheme(th){th=th==='dark'?'dark':'light';document.documentElement.dataset.theme=th;
+  Object.assign(TH,th==='dark'?TH_DARK:TH_LIGHT);
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=th==='dark'?'#2A2A2A':'#F8F8F6';
+  const b=$('pTheme');if(b)b.textContent=th==='dark'?'☀':'☾';
+  try{localStorage.setItem('psp-theme',th);}catch(e){}
+  RT.dSeq=RT.dWave=true;}
+async function themeInit(){let th=null;try{th=await DB.get('kv','theme');}catch(e){}
+  if(th!=='dark'&&th!=='light')th=document.documentElement.dataset.theme||'light';applyTheme(th);}
+async function themeToggle(){const th=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(th);
+  try{await DB.put('kv','theme',th);}catch(e){}}
+
 /* ---------------- Boot ---------------- */
 function renderAll(){buildTbar();buildSession();buildSampler();buildMix();buildTT();updTransport();setView(S.view);syncMS();}
 async function boot(){
   ensureAC();E.mLb=$('mL');E.mRb=$('mR');initTransport();
   await DB.open();
+  await themeInit();
   let st=null;try{st=await DB.get('kv','state');}catch(e){}
   if(st)S=merge(defState(),st);
   for(let t=0;t<NT;t++){try{const r=await DB.get('audio',t);if(r)RT.buf[t]=await recToBuf(r);}catch(e){console.warn('audio',t,e);}}
