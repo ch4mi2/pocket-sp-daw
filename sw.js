@@ -2,7 +2,7 @@
 // App shell is cached on install; every request is answered from cache first (works with no signal),
 // then refreshed from the network in the background so the next launch picks up updates.
 // Bump VERSION when shipping a change to force old caches out.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'pocket-sp-' + VERSION;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 

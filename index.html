@@ -1229,7 +1229,7 @@ async function projImportFile(f){
   }catch(e){console.error(e);toast('Import failed: '+e.message);}}
 
 /* ================= Features: FX sends, swing, accents, undo/redo, dup, metronome ================= */
-const velAmp=v=>v>=2?1.15:.75;
+const velAmp=v=>v>=2?1.4:1;   // normal steps keep their original level (old projects unchanged); accents ≈ +3 dB
 let impC=null;
 function mkImpulse(ac){const sr=ac.sampleRate;if(impC&&impC.sr===sr)return impC.b;const n=Math.floor(sr*2.2),b=ac.createBuffer(2,n,sr);
   for(let c=0;c<2;c++){const d=b.getChannelData(c);let lp=0;for(let i=0;i<n;i++){const k=i/n,e=Math.pow(1-k,3.2);lp+=((Math.random()*2-1)-lp)*(.55-.4*k);d[i]=lp*e*1.6;}}
