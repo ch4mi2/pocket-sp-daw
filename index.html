@@ -117,6 +117,8 @@ canvas.wave{height:clamp(70px,14dvh,120px);flex:none;border:1px solid var(--line
 .strips{flex:1;min-height:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
 .strip{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:0 0 3px;gap:2px;min-width:0;min-height:0}
 .sn{width:100%;text-align:center;font-weight:800;border-top:3px solid;padding:2px 0;font-size:11px;flex:none}
+.sends{display:flex;flex-direction:column;align-items:center;gap:0;flex:none}
+.sends .knob{padding:0}
 .msr{display:flex;flex-direction:column;gap:2px;width:100%;padding:0 2px;flex:none}
 .ms{height:26px;padding:0;font-size:10px;min-width:0}
 .msr .ms{width:100%}
@@ -293,8 +295,8 @@ function fitCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRati
 const defPad=()=>({pitch:0,gate:false,decay:1,gain:1});
 const defClip=()=>({len:16,grid:new Array(MAXST*NP).fill(0)});
 const defTrack=i=>({name:'Track '+(i+1),vol:.8,pan:0,eq:[0,0,0],mute:false,solo:false,grit:false,warmth:0,stretch:false,choke:true,
-  srcBpm:120,slices:[0],pads:Array.from({length:NP},defPad),clips:Array.from({length:NC},defClip),selClip:0,selPad:0,sample:''});
-const defState=()=>({v:1,bpm:120,pitch:0,quant:'bar',selTrack:0,view:0,padMode:16,showSeq:true,seqPage:0,renderBars:4,mixPane:'tracks',projName:'Untitled',
+  sendRev:0,sendDly:0,srcBpm:120,slices:[0],pads:Array.from({length:NP},defPad),clips:Array.from({length:NC},defClip),selClip:0,selPad:0,sample:''});
+const defState=()=>({v:1,bpm:120,pitch:0,quant:'bar',selTrack:0,view:0,padMode:16,showSeq:true,seqPage:0,renderBars:4,mixPane:'tracks',projName:'Untitled',swing:0,metro:false,fx:{rev:.8,dly:.7,fb:.35},
   master:{vol:.8,eq:[0,0,0],comp:{on:true,thr:-10,ratio:2.5,att:.01,rel:.2,makeup:1.5},limit:true},
   tt:{xf:.5,xfMode:'ab',filter:0,low:0,high:0,killL:false,killH:false,
     decks:[0,1].map(()=>({src:'',name:'',bpm:120,pitch:0,range:8,sync:false,loop:true,cue:0,vol:.9}))},
@@ -335,7 +337,7 @@ const DB={d:null,
     tx.oncomplete=()=>res(kq.result.map((k,i)=>[k,vq.result[i]]));tx.onerror=()=>rej(tx.error);});}
 };
 let saveT=0;
-function changed(){clearTimeout(saveT);saveT=setTimeout(saveNow,500);}
+function changed(){clearTimeout(saveT);saveT=setTimeout(saveNow,500);snapSoon();}
 function saveNow(){clearTimeout(saveT);DB.put('kv','state',S).catch(e=>console.warn('save',e));}
 async function recToBuf(r){
   if(r.type==='file')return await decodeAB(r.bytes.slice(0));
@@ -355,12 +357,14 @@ function buildGraph(ac,live){
   m.clip=ac.createWaveShaper();m.clip.curve=ceilCurve();   // brick-wall soft ceiling: output never exceeds 0 dBFS
   m.in.connect(m.eq[0]);m.eq[2].connect(m.comp);m.comp.connect(m.make);m.make.connect(m.lim);m.lim.connect(m.out);m.out.connect(m.clip);m.clip.connect(ac.destination);
   if(live){m.split=ac.createChannelSplitter(2);m.clip.connect(m.split);m.anL=mkAn(ac);m.anR=mkAn(ac);m.split.connect(m.anL,0);m.split.connect(m.anR,1);}
-  g.daw=ac.createGain();g.daw.connect(m.in);          // 8-track DAW sum (crossfadeable against the turntable)
+  g.daw=ac.createGain();g.daw.connect(m.in);
+  buildFx(g);          // 8-track DAW sum (crossfadeable against the turntable)
   for(let t=0;t<NT;t++){
     const n={in:ac.createGain(),sh:ac.createWaveShaper(),lp:ac.createBiquadFilter(),eq:mkEQ(ac,[200,1000,5000]),
       fad:ac.createGain(),pan:ac.createStereoPanner(),mute:ac.createGain()};
     n.lp.type='lowpass';n.lp.Q.value=.6;n.sh.oversample='2x';
     n.in.connect(n.sh);n.sh.connect(n.lp);n.lp.connect(n.eq[0]);n.eq[2].connect(n.fad);n.fad.connect(n.pan);n.pan.connect(n.mute);n.mute.connect(g.daw);
+    n.sr=ac.createGain();n.sd=ac.createGain();n.mute.connect(n.sr);n.mute.connect(n.sd);n.sr.connect(g.fx.rin);n.sd.connect(g.fx.din);   // post-fader/mute sends
     if(live){n.an=mkAn(ac);n.mute.connect(n.an);}
     g.tr.push(n);
   }
@@ -376,7 +380,7 @@ function satCurve(k){k=Math.round(k*20)/20;if(curves[k])return curves[k];const n
   for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(k*x)/nk;}return curves[k]=c;}
 const audible=t=>{const any=S.tracks.some(x=>x.solo),T=S.tracks[t];return !T.mute&&(!any||T.solo);};
 function applyTrack(g,t){if(!g)return;const T=S.tracks[t],n=g.tr[t];
-  sp(g,n.fad.gain,fadG(T.vol));sp(g,n.pan.pan,T.pan);
+  sp(g,n.sr.gain,T.sendRev);sp(g,n.sd.gain,T.sendDly);sp(g,n.fad.gain,fadG(T.vol));sp(g,n.pan.pan,T.pan);
   for(let i=0;i<3;i++)sp(g,n.eq[i].gain,T.eq[i]);
   sp(g,n.lp.frequency,20000*Math.pow(2600/20000,T.warmth));
   n.sh.curve=T.warmth>.005?satCurve(1+T.warmth*4):null;
@@ -387,7 +391,7 @@ function applyMaster(g){if(!g)return;const M=S.master,m=g.m,C=M.comp,set=(p,v)=>
   set(m.comp.threshold,C.on?C.thr:0);set(m.comp.ratio,C.on?C.ratio:1);set(m.comp.knee,C.on?6:0);
   set(m.comp.attack,C.att);set(m.comp.release,C.rel);sp(g,m.make.gain,C.on?dbToG(C.makeup):1);
   set(m.lim.threshold,M.limit?-1:0);set(m.lim.ratio,M.limit?20:1);set(m.lim.knee,0);set(m.lim.attack,.002);set(m.lim.release,.06);
-  sp(g,m.out.gain,fadG(M.vol));
+  sp(g,m.out.gain,fadG(M.vol));applyFx(g);
 }
 function applyAll(g){for(let t=0;t<NT;t++)applyTrack(g,t);applyMutes(g);applyMaster(g);applyTT(g);}
 function ensureAC(){
@@ -448,7 +452,8 @@ function startTransport(){
   const ac=ensureAC();if(SEQ.on)return;
   if(!RT.queued.some(q=>q>=0))for(let t=0;t<NT;t++)if(RT.lastPlaying[t]>=0)RT.queued[t]=RT.lastPlaying[t];
   if(!RT.queued.some(q=>q>=0))for(let t=0;t<NT;t++){const c=S.tracks[t].selClip;if(clipHas(t,c))RT.queued[t]=c;}
-  SEQ.on=true;SEQ.step=0;SEQ.next=ac.currentTime+.06;RT.vis=[];RT.skip.clear();
+  SEQ.on=true;SEQ.step=RT.rec?-16:0;SEQ.next=ac.currentTime+.06;   // live REC: 1-bar count-in (negative steps)
+  RT.vis=[];RT.skip.clear();
   SEQ.timer=setInterval(tick,20);tick();updTransport();updClips();updSeqCtl();
 }
 function stopTransport(){
@@ -461,13 +466,16 @@ function tick(){const ac=RT.ac;const now=ac.currentTime;
   if(SEQ.next<now-.05){while(SEQ.next<now){SEQ.next+=stepDur();SEQ.step++;}}   // throttled tab: skip, stay on grid
   while(SEQ.next<now+.12){schedStep(SEQ.step,SEQ.next);SEQ.next+=stepDur();SEQ.step++;}}
 function schedStep(step,time){
+  if(step<0||S.metro)metroClick(step,time);
+  if(step<0){RT.vis.push({time,step});return;}
+  const sw=(step&1)?S.swing*stepDur()*.5:0;
   const q=S.quant==='bar'?16:S.quant==='beat'?4:1;let ch=false;
   if(step%q===0)for(let t=0;t<NT;t++){const qd=RT.queued[t];if(qd===-2)continue;
     if(qd===-1){RT.playing[t]=-1;RT.lastPlaying[t]=-1;}else{RT.playing[t]=qd;RT.launch[t]=step;}RT.queued[t]=-2;ch=true;}
   const sd=stepDur();
   for(let t=0;t<NT;t++){const c=RT.playing[t];if(c<0)continue;const T=S.tracks[t],cl=T.clips[c],pos=mod(step-RT.launch[t],cl.len),base=pos*NP;let gs=0;
     for(let p=0;p<NP;p++){const vel=cl.grid[base+p];if(!vel)continue;const key=t+':'+step+':'+p;if(RT.skip.has(key)){RT.skip.delete(key);continue;}
-      if(!gs)gs=nextNoteDist(cl,pos);trigger(RT.g,t,p,time,{vel,gate:T.pads[p].gate?gs*sd:null});}}
+      if(!gs)gs=nextNoteDist(cl,pos);trigger(RT.g,t,p,time+sw,{vel:velAmp(vel),gate:T.pads[p].gate?gs*sd:null});}}
   RT.vis.push({time,step});
   if(ch)setTimeout(()=>{updClips();updSeqCtl();},Math.max(0,(time-RT.ac.currentTime)*1000));
 }
@@ -527,7 +535,7 @@ function dragValue(el,{get,set,px,onDbl}){let sy=0,sv=0,pid=null,lt=0;
   const end=e=>{if(e.pointerId===pid){pid=null;changed();}};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);}
 
 /* ---------------- Transport UI ---------------- */
-function setBpm(v){S.bpm=clamp(Math.round(v*10)/10,40,250);updTransport();ttRetuneAll();changed();}
+function setBpm(v){S.bpm=clamp(Math.round(v*10)/10,40,250);applyFx(RT.g);updTransport();ttRetuneAll();changed();}
 function setPitch(v){S.pitch=clamp(Math.round(v),-12,12);updateLivePitch();updTransport();ttRetuneAll();changed();}
 function updTransport(){
   $('bPlay').classList.toggle('on',SEQ.on);$('bPlay').textContent=SEQ.on?'■':'▶';
@@ -600,7 +608,8 @@ function buildSession(){
   E.bSeq=btn('Seq',()=>{S.showSeq=!S.showSeq;updSeqCtl();RT.dSeq=true;changed();},'cy');
   E.info=h('div',{class:'sinfo'});
   E.seq=h('canvas',{class:'seq'});seqEvents(E.seq);
-  v.append(g,h('div',{class:'row'},E.bQ,E.bLen,E.bPg,E.bFill,E.bClr,E.bSeq),E.info,E.seq,
+  buildSeqRow2();
+  v.append(g,h('div',{class:'row'},E.bQ,E.bLen,E.bPg,E.bFill,E.bClr,E.bSeq),E.row2,E.info,E.seq,
     h('div',{class:'hint'},'Tap clip: launch/stop (quantised) · Long-press: edit only · Grid: tap/drag to paint · Top ruler: step-rec cursor · Left numbers: audition'));
   updClips();updSeqCtl();
 }
@@ -628,7 +637,7 @@ function updClips(){if(!E.clip)return;
     E.stop[t].classList.toggle('live',RT.playing[t]>=0);}}
 function updSeqCtl(){if(!E.bQ)return;const T=S.tracks[S.selTrack],cl=curClip();
   E.bQ.textContent='Q: '+S.quant;E.bLen.textContent='Len '+cl.len;E.bPg.textContent='Pg '+(curPage()+1)+'/'+(cl.len/16);
-  E.bSeq.classList.toggle('on',S.showSeq);E.seq.style.display=S.showSeq?'':'none';$('v0').classList.toggle('noseq',!S.showSeq);
+  E.bSeq.classList.toggle('on',S.showSeq);updRow2();E.seq.style.display=S.showSeq?'':'none';$('v0').classList.toggle('noseq',!S.showSeq);
   E.info.innerHTML='';
   E.info.append(h('span',{},'Edit ▸ ',h('b',{},`T${S.selTrack+1} ${T.name}`),` · Clip ${T.selClip+1}`+(RT.playing[S.selTrack]===T.selClip?' · playing':'')),
     h('span',{class:'r'},RT.rec?(SEQ.on?'● Live rec':'● Step rec @ '+(RT.cursor+1)):''));}
@@ -645,7 +654,7 @@ function drawSeq(){const c=E.seq;if(!c||!S.showSeq||S.view!==0||!c.clientWidth)r
   for(let r=0;r<G.rows;r++){const Y=G.rh+r*G.ch,has=RT.buf[t]&&r<T.slices.length;
     x.fillStyle=r===T.selPad?TH.cyT:(has?TH.lab:TH.labDim);x.fillText(String(r+1),G.lw/2,Y+G.ch/2);
     for(let i=0;i<16;i++){const X=G.lw+i*G.cw,on=cl.grid[(pg*16+i)*NP+r];
-      x.fillStyle=on?(i===ph?TH.ink:col):(((i>>2)&1)?TH.cellB:TH.cellA);x.fillRect(X+1,Y+1,G.cw-2,G.ch-2);}}
+      x.fillStyle=on?(i===ph?TH.ink:(on===2?col:hexA(col,.55))):(((i>>2)&1)?TH.cellB:TH.cellA);x.fillRect(X+1,Y+1,G.cw-2,G.ch-2);}}
   if(ph>=0){x.fillStyle='rgba(78,205,196,.2)';x.fillRect(G.lw+ph*G.cw,G.rh,G.cw,G.H-G.rh);}
   if(cur>=0){x.strokeStyle=TH.or;x.lineWidth=2;x.strokeRect(G.lw+cur*G.cw+1,1,G.cw-2,G.H-2);}
 }
@@ -656,10 +665,10 @@ function seqEvents(c){let paint=null,pid=null;
     if(py<G.rh){if(i>=0&&i<16){RT.cursor=pg*16+i;RT.dSeq=true;updSeqCtl();}return;}
     if(row<0||row>=G.rows)return;
     if(px<G.lw){T.selPad=row;trigger(RT.g,S.selTrack,row,RT.ac.currentTime,{});RT.dSeq=true;updPads();updPadParams();return;}
-    if(i<0||i>15)return;const idx=(pg*16+i)*NP+row;paint=cl.grid[idx]?0:1;cl.grid[idx]=paint;pid=e.pointerId;c.setPointerCapture(pid);
-    if(paint&&!SEQ.on)trigger(RT.g,S.selTrack,row,RT.ac.currentTime,{});RT.dSeq=true;});
+    if(i<0||i>15)return;const idx=(pg*16+i)*NP+row,o=cl.grid[idx],nv=o===0?1:o===1?2:0;cl.grid[idx]=nv;paint=nv===2?1:nv;pid=e.pointerId;c.setPointerCapture(pid);
+    if(nv&&!SEQ.on)trigger(RT.g,S.selTrack,row,RT.ac.currentTime,{vel:velAmp(nv)});RT.dSeq=true;});
   c.addEventListener('pointermove',e=>{if(paint===null||e.pointerId!==pid)return;const {G,i,row}=cell(e);
-    if(i<0||i>15||row<0||row>=G.rows)return;const idx=(curPage()*16+i)*NP+row;if(curClip().grid[idx]!==paint){curClip().grid[idx]=paint;RT.dSeq=true;}});
+    if(i<0||i>15||row<0||row>=G.rows)return;const idx=(curPage()*16+i)*NP+row;{const gr=curClip().grid;if(paint?gr[idx]===0:gr[idx]!==0){gr[idx]=paint;RT.dSeq=true;}}});
   const end=e=>{if(e.pointerId!==pid)return;paint=null;pid=null;updClips();changed();};
   c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);}
 
@@ -802,18 +811,20 @@ function buildMix(){
   for(let t=0;t<NT;t++){const T=S.tracks[t],ap=()=>{applyTrack(RT.g,t);changed();};
     const eq=(l,i)=>knob({label:l,min:-15,max:15,step:.5,value:T.eq[i],def:0,size:28,fmt:v=>sgn(+v.toFixed(1)),onChange:v=>{T.eq[i]=v;ap();}});
     const pan=knob({label:'Pan',min:-1,max:1,value:T.pan,def:0,size:28,color:'var(--cy)',fmt:v=>Math.abs(v)<.02?'C':(v<0?'L':'R')+Math.round(Math.abs(v)*50),onChange:v=>{T.pan=v;ap();}});
+    const snd=(l,k)=>knob({label:l,min:0,max:1,value:T[k],def:0,size:22,color:'var(--cy)',fmt:v=>Math.round(v*100)+'',onChange:v=>{T[k]=v;ap();}});
     const db=h('div',{class:'fdb'},fadDb(T.vol));
     const f=fader({value:T.vol,def:.8,onChange:v=>{T.vol=v;db.textContent=fadDb(v);ap();}});
     const mt=h('div',{class:'vmeter'},h('i'));E.smtr[t]=mt.firstChild;
     const m=h('button',{class:'ms m',onclick:()=>toggleMute(t)},'M'),s=h('button',{class:'ms s',onclick:()=>toggleSolo(t)},'S');E.mm[t]=m;E.ms[t]=s;
     strips.append(h('div',{class:'strip'},h('div',{class:'sn',style:`border-top-color:${TCOL[t]}`},'T'+(t+1)),
-      eq('Hi',2),eq('Mid',1),eq('Lo',0),pan,h('div',{class:'msr'},m,s),h('div',{class:'fz'},f,mt),db));}
+      eq('Hi',2),eq('Mid',1),eq('Lo',0),pan,h('div',{class:'sends'},snd('Rev','sendRev'),snd('Dly','sendDly')),h('div',{class:'msr'},m,s),h('div',{class:'fz'},f,mt),db));}
   const M=S.master,C=M.comp,am=()=>{applyMaster(RT.g);changed();};
   const mdb=h('div',{class:'fdb'},fadDb(M.vol)+' dB');
   const mf=fader({value:M.vol,def:.8,onChange:v=>{M.vol=v;mdb.textContent=fadDb(v)+' dB';am();}});
   const mL=h('div',{class:'vmeter'},h('i')),mR=h('div',{class:'vmeter'},h('i'));E.mmL=mL.firstChild;E.mmR=mR.firstChild;
   const meq=(l,i)=>knob({label:l,min:-12,max:12,step:.5,value:M.eq[i],def:0,size:32,fmt:v=>sgn(+v.toFixed(1))+'dB',onChange:v=>{M.eq[i]=v;am();}});
   const ck=(l,k,min,max,fmt,def,step)=>knob({label:l,min,max,step,value:C[k],def,size:32,color:'var(--cy)',fmt,onChange:v=>{C[k]=v;am();}});
+  const fxk=(l,k,min,max,def)=>knob({label:l,min,max,value:S.fx[k],def,size:32,color:'var(--or)',fmt:v=>Math.round(v*100)+'%',onChange:v=>{S.fx[k]=v;am();}});
   const bComp=h('button',{class:C.on?'on':''},'Comp');bComp.onclick=()=>{C.on=!C.on;bComp.classList.toggle('on',C.on);am();};
   const bLim=h('button',{class:M.limit?'on':''},'Limit');bLim.onclick=()=>{M.limit=!M.limit;bLim.classList.toggle('on',M.limit);am();};
   E.gr=h('i');
@@ -824,6 +835,7 @@ function buildMix(){
     h('div',{class:'mfz'},h('div',{class:'mtitle'},'MASTER'),h('div',{class:'fz'},mf,mL,mR),mdb),
     h('div',{class:'mctl'},
       h('div',{class:'sec'},h('span',{},'MASTER EQ')),h('div',{class:'krow'},meq('Low',0),meq('Mid',1),meq('High',2)),
+      h('div',{class:'sec'},h('span',{},'FX RETURNS')),h('div',{class:'krow'},fxk('Reverb','rev',0,1.5,.8),fxk('Delay','dly',0,1.5,.7),fxk('Fdbk','fb',0,.85,.35)),
       h('div',{class:'sec'},h('span',{},'COMPRESSOR / LIMITER'),h('span',{},'GR')),h('div',{class:'gr'},E.gr),
       h('div',{class:'krow'},ck('Thresh','thr',-40,0,v=>v.toFixed(0)+'dB',-10,1),ck('Ratio','ratio',1,20,v=>v.toFixed(1)+':1',2.5,.5),
         ck('Attack','att',.001,.2,v=>(v*1000).toFixed(0)+'ms',.01,.001),ck('Release','rel',.02,1,v=>(v*1000).toFixed(0)+'ms',.2,.01),
@@ -873,7 +885,7 @@ async function renderSession(bars,tail){
   const oac=new OfflineAudioContext(2,Math.ceil((steps*sd+tail)*sr),sr),g=buildGraph(oac,false);applyAll(g);
   for(let st=0;st<steps;st++){const time=st*sd+.005;
     for(let t=0;t<NT;t++){const c=clips[t];if(c<0)continue;const T=S.tracks[t],cl=T.clips[c],pos=st%cl.len;let gs=0;
-      for(let p=0;p<NP;p++){const vel=cl.grid[pos*NP+p];if(!vel)continue;if(!gs)gs=nextNoteDist(cl,pos);trigger(g,t,p,time,{vel,gate:T.pads[p].gate?gs*sd:null});}}}
+      for(let p=0;p<NP;p++){const vel=cl.grid[pos*NP+p];if(!vel)continue;if(!gs)gs=nextNoteDist(cl,pos);trigger(g,t,p,time+((st&1)?S.swing*sd*.5:0),{vel:velAmp(vel),gate:T.pads[p].gate?gs*sd:null});}}}
   return await oac.startRendering();
 }
 async function exportWav(){
@@ -1186,6 +1198,46 @@ async function projImportFile(f){
     const recs={};for(const k in (obj.audio||{})){const a=obj.audio[k];recs[k]={type:'file',name:a.name||'audio-'+k,bytes:unb64(a.data)};}
     await applyProject(Object.assign({},obj.state,{projName:name}),recs);projClose();toast(`Imported "${name}" — tap PROJ › Save project to keep it in the list`);
   }catch(e){console.error(e);toast('Import failed: '+e.message);}}
+
+/* ================= Features: FX sends, swing, accents, undo/redo, dup, metronome ================= */
+const velAmp=v=>v>=2?1.15:.75;
+let impC=null;
+function mkImpulse(ac){const sr=ac.sampleRate;if(impC&&impC.sr===sr)return impC.b;const n=Math.floor(sr*2.2),b=ac.createBuffer(2,n,sr);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);let lp=0;for(let i=0;i<n;i++){const k=i/n,e=Math.pow(1-k,3.2);lp+=((Math.random()*2-1)-lp)*(.55-.4*k);d[i]=lp*e*1.6;}}
+  impC={sr,b};return b;}
+function buildFx(g){const ac=g.ac,f=g.fx={};
+  f.rin=ac.createGain();f.conv=ac.createConvolver();f.conv.buffer=mkImpulse(ac);f.rret=ac.createGain();f.rin.connect(f.conv);f.conv.connect(f.rret);f.rret.connect(g.m.in);
+  f.din=ac.createGain();f.dl=ac.createDelay(2);f.dlp=ac.createBiquadFilter();f.dlp.type='lowpass';f.dlp.frequency.value=3800;f.fb=ac.createGain();f.dret=ac.createGain();
+  f.din.connect(f.dl);f.dl.connect(f.dlp);f.dlp.connect(f.fb);f.fb.connect(f.dl);f.dlp.connect(f.dret);f.dret.connect(g.m.in);}
+function applyFx(g){if(!g||!g.fx)return;const f=g.fx,X=S.fx;sp(g,f.rret.gain,X.rev);sp(g,f.dret.gain,X.dly);sp(g,f.fb.gain,Math.min(X.fb,.85));sp(g,f.dl.delayTime,.75*60/S.bpm);}
+function metroClick(step,time){const g=RT.g;if(!g)return;const ac=g.ac,o=ac.createOscillator(),a=ac.createGain(),b=mod(step,4)===0;if(!b)return;
+  const dn=mod(step,16)===0;o.frequency.value=dn?1500:1000;a.gain.setValueAtTime(.0001,time);a.gain.linearRampToValueAtTime(.35,time+.002);a.gain.exponentialRampToValueAtTime(.001,time+.05);
+  o.connect(a);a.connect(g.m.in);o.start(time);o.stop(time+.06);}
+const HIST={a:[],i:-1,t:0,cur:'',rest:false};
+const snapStr=()=>{const {view,seqPage,selTrack,mixPane,...r}=S;return JSON.stringify(r);};
+function snapSoon(){if(HIST.rest)return;clearTimeout(HIST.t);HIST.t=setTimeout(snapNow,400);}
+function snapNow(){const s=snapStr();if(s===HIST.cur)return;
+  if(!HIST.a.length&&HIST.cur)HIST.a=[HIST.cur],HIST.i=0;
+  HIST.a.length=HIST.i+1;HIST.a.push(s);if(HIST.a.length>40)HIST.a.shift();HIST.i=HIST.a.length-1;HIST.cur=s;updRow2();}
+setTimeout(()=>{if(!HIST.cur)HIST.cur=snapStr();},1200);
+function histGo(d){clearTimeout(HIST.t);snapNow();const j=HIST.i+d;if(j<0||j>=HIST.a.length)return;HIST.i=j;
+  const keep={view:S.view,seqPage:S.seqPage,selTrack:S.selTrack,mixPane:S.mixPane};
+  HIST.rest=true;try{S=merge(defState(),JSON.parse(HIST.a[j]));Object.assign(S,keep);HIST.cur=HIST.a[j];
+    if(RT.g)applyAll(RT.g);renderAll();changed();}finally{HIST.rest=false;}updRow2();}
+const undo=()=>histGo(-1),redo=()=>histGo(1);
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){if(/INPUT|TEXTAREA/.test((e.target||{}).tagName||''))return;e.preventDefault();e.shiftKey?redo():undo();}});
+function dupClip(){const t=S.selTrack,T=S.tracks[t],src=curClip();
+  for(let k=1;k<NC;k++){const c=(T.selClip+k)%NC;if(clipHas(t,c))continue;const d=T.clips[c];d.len=src.len;d.grid=src.grid.slice();
+    selectClip(t,c);toast('Duplicated to clip '+(c+1));return;}
+  toast('No free clip slot');}
+function buildSeqRow2(){
+  E.bUndo=btn('Undo',undo);E.bRedo=btn('Redo',redo);E.bDup=btn('Dup',dupClip);
+  E.bClick=btn('Click',()=>{S.metro=!S.metro;updRow2();changed();},'cy');
+  E.bSwing=h('button',{class:'swb'});
+  dragValue(E.bSwing,{get:()=>Math.round(S.swing*100),set:v=>{S.swing=clamp(Math.round(v/5)*5,0,60)/100;updRow2();},px:8,onDbl:()=>{S.swing=0;updRow2();changed();}});
+  E.row2=h('div',{class:'row r2'},E.bUndo,E.bRedo,E.bDup,E.bClick,E.bSwing);}
+function updRow2(){if(!E.row2)return;E.bUndo.disabled=!(HIST.i>0||snapStr()!==HIST.cur);E.bRedo.disabled=!(HIST.i<HIST.a.length-1);
+  E.bClick.classList.toggle('on',!!S.metro);E.bSwing.textContent='Swing '+Math.round(S.swing*100)+'% ↕';}
 
 /* ---------------- Render loop ---------------- */
 const tmp=new Float32Array(256),lvl={};
